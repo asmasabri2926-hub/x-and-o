@@ -1,406 +1,328 @@
-// Game state
-let currentPlayer = 'X';
-let gameBoard = ['', '', '', '', '', '', '', '', ''];
-let gameActive = true;
-let scores = { X: 0, O: 0, ties: 0 };
-let gameMode = 'two-players';
-let coins = 0;
-let purchasedBackgrounds = ['default'];
-let currentBackground = 'default';
+// Game State Management
+let state = {
+    board: Array(9).fill(''),
+    currentPlayer: 'X',
+    gameActive: true,
+    mode: 'two-players', // 'two-players' or 'vs-computer'
+    difficulty: 'easy',  // 'easy', 'normal', 'hard'
+    scores: { X: 0, O: 0, ties: 0 },
+    coins: 0,
+    inventory: ['default'],
+    currentTheme: 'default'
+};
 
-// Elements
-const cells = document.querySelectorAll('.cell');
-const statusDisplay = document.getElementById('status');
-const coinsDisplay = document.getElementById('coins');
-const shopCoinsDisplay = document.getElementById('shop-coins');
-
-// Winning conditions
-const winningConditions = [
-    [0,1,2], [3,4,5], [6,7,8], // rows
-    [0,3,6], [1,4,7], [2,5,8], // columns
-    [0,4,8], [2,4,6]           // diagonals
+const winConditions = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
 ];
 
-// Initialize game
-function initGame() {
-    loadGameData();
-    setupEventListeners();
-    updateDisplay();
-}
+// Initialize Game
+document.addEventListener('DOMContentLoaded', () => {
+    loadProgress();
+    attachEventListeners();
+    updateUI();
+});
 
-// Load game data
-function loadGameData() {
-    const savedCoins = localStorage.getItem('xo_coins');
-    const savedBgs = localStorage.getItem('xo_backgrounds');
-    const savedCurrentBg = localStorage.getItem('xo_current_bg');
-    
-    if (savedCoins) coins = parseInt(savedCoins);
-    if (savedBgs) purchasedBackgrounds = JSON.parse(savedBgs);
-    if (savedCurrentBg) {
-        currentBackground = savedCurrentBg;
-        applyBackground(currentBackground);
-    }
-}
-
-// Setup event listeners
-function setupEventListeners() {
-    cells.forEach(cell => {
-        cell.addEventListener('click', () => handleCellClick(parseInt(cell.dataset.index)));
+function attachEventListeners() {
+    // Board clicks
+    document.querySelectorAll('.cell').forEach(cell => {
+        cell.addEventListener('click', () => handleCellClick(cell));
     });
-    
-    document.getElementById('reset-btn').addEventListener('click', resetGame);
-    document.getElementById('new-game-btn').addEventListener('click', newGame);
+
+    // Control buttons
+    document.getElementById('reset-btn').addEventListener('click', resetBoard);
+    document.getElementById('new-game-btn').addEventListener('click', startNewGame);
     document.getElementById('shop-btn').addEventListener('click', toggleShop);
     document.getElementById('close-shop').addEventListener('click', toggleShop);
-    document.getElementById('play-again-btn').addEventListener('click', playAgain);
-    document.getElementById('close-modal-btn').addEventListener('click', closeModal);
-    
-    document.getElementById('two-players').addEventListener('click', () => setGameMode('two-players'));
-    document.getElementById('vs-computer').addEventListener('click', () => setGameMode('vs-computer'));
-    
-    // Hide vs computer button
-    document.getElementById('vs-computer').style.display = 'none';
-    
-    document.querySelectorAll('.bg-item').forEach(item => {
-        item.addEventListener('click', () => {
-            const bgName = item.dataset.bg;
-            const price = getBackgroundPrice(bgName);
-            
-            if (purchasedBackgrounds.includes(bgName)) {
-                applyBackground(bgName);
-            } else {
-                purchaseBackground(bgName, price);
-            }
+    document.getElementById('play-again-btn').addEventListener('click', resetBoard);
+
+    // Mode selection
+    document.getElementById('two-players').addEventListener('click', () => setMode('two-players'));
+    document.getElementById('vs-computer').addEventListener('click', () => setMode('vs-computer'));
+
+    // Difficulty selection
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            state.difficulty = e.target.dataset.diff;
+            resetBoard();
         });
+    });
+
+    // Theme purchases
+    document.querySelectorAll('.bg-item').forEach(item => {
+        item.querySelector('.buy-select-btn').addEventListener('click', () => handleThemeAction(item.dataset.bg));
     });
 }
 
-// Handle cell click
-function handleCellClick(index) {
-    if (!gameActive || gameBoard[index] !== '') return;
-    
-    gameBoard[index] = currentPlayer;
-    cells[index].textContent = currentPlayer;
-    cells[index].classList.add(currentPlayer.toLowerCase());
-    
-    if (checkWin()) {
-        const winner = currentPlayer === 'X' ? 'X' : 'O';
-        endGame(winner);
-        return;
-    }
-    
-    if (checkDraw()) {
-        endGame('draw');
-        return;
-    }
-    
-    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
-    updateStatus();
-    
-    if (gameMode === 'vs-computer' && currentPlayer === 'O' && gameActive) {
-        setTimeout(computerMove, 500);
+function handleCellClick(cell) {
+    const index = cell.dataset.index;
+
+    if (state.board[index] !== '' || !state.gameActive) return;
+
+    makeMove(index, state.currentPlayer);
+
+    if (state.gameActive && state.mode === 'vs-computer' && state.currentPlayer === 'O') {
+        state.gameActive = false; // Pause user input
+        setTimeout(aiMove, 600);
     }
 }
 
-// Computer move
-function computerMove() {
-    const emptyCells = gameBoard.map((cell, idx) => cell === '' ? idx : -1).filter(idx => idx !== -1);
-    
-    if (emptyCells.length === 0) return;
-    
-    const randomIndex = Math.floor(Math.random() * emptyCells.length);
-    const moveIndex = emptyCells[randomIndex];
-    
-    gameBoard[moveIndex] = 'O';
-    cells[moveIndex].textContent = 'O';
-    cells[moveIndex].classList.add('o');
-    
-    if (checkWin()) {
-        endGame('computer');
-        return;
+function makeMove(index, player) {
+    state.board[index] = player;
+    const cell = document.querySelector(`[data-index="${index}"]`);
+    cell.textContent = player;
+    cell.classList.add(player.toLowerCase());
+
+    if (checkWinner(state.board, player)) {
+        endGame(player);
+    } else if (state.board.every(c => c !== '')) {
+        endGame('tie');
+    } else {
+        state.currentPlayer = state.currentPlayer === 'X' ? 'O' : 'X';
+        updateStatus();
     }
-    
-    if (checkDraw()) {
-        endGame('draw');
-        return;
-    }
-    
-    currentPlayer = 'X';
-    updateStatus();
 }
 
-// Check for win
-function checkWin() {
-    for (const condition of winningConditions) {
-        const [a, b, c] = condition;
-        if (gameBoard[a] && gameBoard[a] === gameBoard[b] && gameBoard[a] === gameBoard[c]) {
-            [a, b, c].forEach(idx => {
-                cells[idx].style.backgroundColor = gameBoard[a] === 'X' 
-                    ? 'rgba(255, 65, 108, 0.3)' 
-                    : 'rgba(66, 220, 255, 0.3)';
-            });
-            return true;
+// AI Logic
+function aiMove() {
+    let move;
+    if (state.difficulty === 'easy') {
+        move = getRandomMove();
+    } else if (state.difficulty === 'normal') {
+        move = getNormalMove();
+    } else {
+        move = getBestMove(); // Hard - Minimax
+    }
+
+    state.gameActive = true;
+    makeMove(move, 'O');
+}
+
+function getRandomMove() {
+    const available = state.board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+    return available[Math.floor(Math.random() * available.length)];
+}
+
+function getNormalMove() {
+    // 1. Try to win
+    for (let i = 0; i < 9; i++) {
+        if (state.board[i] === '') {
+            let tempBoard = [...state.board];
+            tempBoard[i] = 'O';
+            if (checkWinner(tempBoard, 'O')) return i;
         }
     }
-    return false;
+    // 2. Block player
+    for (let i = 0; i < 9; i++) {
+        if (state.board[i] === '') {
+            let tempBoard = [...state.board];
+            tempBoard[i] = 'X';
+            if (checkWinner(tempBoard, 'X')) return i;
+        }
+    }
+    return getRandomMove();
 }
 
-// Check for draw
-function checkDraw() {
-    return !gameBoard.includes('');
-}
-
-// End game
-function endGame(result) {
-    gameActive = false;
-    
-    let message = '';
-    let addCoins = 0;
-    
-    switch(result) {
-        case 'X':
-            message = 'Player X wins!';
-            addCoins = 100;
-            scores.X++;
-            break;
-        case 'O':
-            message = gameMode === 'vs-computer' ? 'Computer wins!' : 'Player O wins!';
-            if (gameMode === 'two-players') {
-                addCoins = 100;
-                scores.O++;
+// Minimax Algorithm for Hard Mode
+function getBestMove() {
+    let bestScore = -Infinity;
+    let move;
+    for (let i = 0; i < 9; i++) {
+        if (state.board[i] === '') {
+            state.board[i] = 'O';
+            let score = minimax(state.board, 0, false);
+            state.board[i] = '';
+            if (score > bestScore) {
+                bestScore = score;
+                move = i;
             }
-            break;
-        case 'computer':
-            message = 'Computer wins!';
-            scores.O++;
-            break;
-        case 'draw':
-            message = 'Draw!';
-            scores.ties++;
-            break;
+        }
     }
-    
-    if (addCoins > 0) {
-        coins += addCoins;
-        saveGameData();
-    }
-    
-    showWinModal(message, addCoins);
-    updateDisplay();
+    return move;
 }
 
-// Show win modal
-function showWinModal(message, coinsEarned) {
-    const modal = document.getElementById('win-modal');
-    const winnerText = document.getElementById('winner-text');
-    const winnerIcon = document.getElementById('winner-icon');
-    const coinsEarnedSpan = document.getElementById('coins-earned');
-    
-    winnerText.textContent = message;
-    coinsEarnedSpan.textContent = `+${coinsEarned}`;
-    
-    if (message.includes('X')) {
-        winnerIcon.innerHTML = '<i class="fas fa-times" style="color:#ff416c"></i>';
-    } else if (message.includes('O') || message.includes('Computer')) {
-        winnerIcon.innerHTML = '<i class="far fa-circle" style="color:#42dcff"></i>';
+function minimax(board, depth, isMaximizing) {
+    if (checkWinner(board, 'O')) return 10 - depth;
+    if (checkWinner(board, 'X')) return depth - 10;
+    if (board.every(c => c !== '')) return 0;
+
+    if (isMaximizing) {
+        let bestScore = -Infinity;
+        for (let i = 0; i < 9; i++) {
+            if (board[i] === '') {
+                board[i] = 'O';
+                let score = minimax(board, depth + 1, false);
+                board[i] = '';
+                bestScore = Math.max(score, bestScore);
+            }
+        }
+        return bestScore;
     } else {
-        winnerIcon.innerHTML = '<i class="fas fa-handshake" style="color:#aaa"></i>';
+        let bestScore = Infinity;
+        for (let i = 0; i < 9; i++) {
+            if (board[i] === '') {
+                board[i] = 'X';
+                let score = minimax(board, depth + 1, true);
+                board[i] = '';
+                bestScore = Math.min(score, bestScore);
+            }
+        }
+        return bestScore;
     }
+}
+
+// Game Core Functions
+function checkWinner(board, player) {
+    return winConditions.some(cond => cond.every(i => board[i] === player));
+}
+
+function endGame(result) {
+    state.gameActive = false;
+    let reward = 0;
+
+    if (result === 'tie') {
+        state.scores.ties++;
+        reward = 20;
+        showModal('It\'s a Draw!', '<i class="fas fa-handshake"></i>', reward);
+    } else {
+        state.scores[result]++;
+        if (result === 'X') {
+            reward = 100;
+            showModal('Player X Wins!', '<i class="fas fa-trophy"></i>', reward);
+        } else {
+            reward = (state.mode === 'vs-computer') ? 0 : 100;
+            showModal(state.mode === 'vs-computer' ? 'AI Wins!' : 'Player O Wins!', '<i class="fas fa-robot"></i>', reward);
+        }
+    }
+
+    state.coins += reward;
+    saveProgress();
+    updateUI();
+}
+
+function resetBoard() {
+    state.board = Array(9).fill('');
+    state.currentPlayer = 'X';
+    state.gameActive = true;
+    document.querySelectorAll('.cell').forEach(cell => {
+        cell.textContent = '';
+        cell.className = 'cell';
+    });
+    document.getElementById('win-modal').style.display = 'none';
+    updateStatus();
+}
+
+function startNewGame() {
+    if (confirm('Reset all scores and coins?')) {
+        state.scores = { X: 0, O: 0, ties: 0 };
+        state.coins = 0;
+        resetBoard();
+        updateUI();
+        saveProgress();
+    }
+}
+
+// UI & Theme Handling
+function updateUI() {
+    document.getElementById('coins').textContent = state.coins;
+    document.getElementById('shop-coins').textContent = state.coins;
+    document.querySelector('#score-x .score-value').textContent = state.scores.X;
+    document.querySelector('#score-o .score-value').textContent = state.scores.O;
+    document.querySelector('#score-ties .score-value').textContent = state.scores.ties;
+    updateThemeUI();
+}
+
+function updateStatus() {
+    const status = document.getElementById('status');
+    if (state.mode === 'vs-computer' && state.currentPlayer === 'O') {
+        status.textContent = "AI is thinking...";
+    } else {
+        status.textContent = `Player ${state.currentPlayer}'s Turn`;
+    }
+}
+
+function setMode(mode) {
+    state.mode = mode;
+    document.getElementById('two-players').classList.toggle('active', mode === 'two-players');
+    document.getElementById('vs-computer').classList.toggle('active', mode === 'vs-computer');
+    document.getElementById('difficulty-section').classList.toggle('hidden', mode !== 'vs-computer');
+    resetBoard();
+}
+
+function handleThemeAction(themeId) {
+    const prices = { default: 0, forest: 200, sunset: 400, midnight: 600 };
     
+    if (state.inventory.includes(themeId)) {
+        applyTheme(themeId);
+    } else {
+        if (state.coins >= prices[themeId]) {
+            state.coins -= prices[themeId];
+            state.inventory.push(themeId);
+            applyTheme(themeId);
+            saveProgress();
+            updateUI();
+        } else {
+            alert('Not enough coins! Win more games to earn coins.');
+        }
+    }
+}
+
+function applyTheme(themeId) {
+    state.currentTheme = themeId;
+    document.body.className = `theme-${themeId}`;
+    saveProgress();
+    updateThemeUI();
+}
+
+function updateThemeUI() {
+    document.querySelectorAll('.bg-item').forEach(item => {
+        const themeId = item.dataset.bg;
+        const btn = item.querySelector('.buy-select-btn');
+        if (state.currentTheme === themeId) {
+            btn.textContent = 'Active';
+            btn.disabled = true;
+        } else if (state.inventory.includes(themeId)) {
+            btn.textContent = 'Select';
+            btn.disabled = false;
+        } else {
+            btn.textContent = 'Buy';
+            btn.disabled = false;
+        }
+    });
+}
+
+function toggleShop() {
+    document.getElementById('shop').classList.toggle('shop-hidden');
+}
+
+function showModal(text, icon, reward) {
+    const modal = document.getElementById('win-modal');
+    document.getElementById('winner-text').textContent = text;
+    document.getElementById('winner-icon').innerHTML = icon;
+    document.getElementById('coins-earned').textContent = `+${reward}`;
     modal.style.display = 'flex';
 }
 
-// Close modal
-function closeModal() {
-    document.getElementById('win-modal').style.display = 'none';
+// Data Persistence
+function saveProgress() {
+    localStorage.setItem('xo_pro_data', JSON.stringify({
+        coins: state.coins,
+        inventory: state.inventory,
+        currentTheme: state.currentTheme,
+        scores: state.scores
+    }));
 }
 
-// Play again
-function playAgain() {
-    closeModal();
-    resetGame();
-}
-
-// Reset game
-function resetGame() {
-    gameBoard = ['', '', '', '', '', '', '', '', ''];
-    gameActive = true;
-    currentPlayer = 'X';
-    
-    cells.forEach(cell => {
-        cell.textContent = '';
-        cell.classList.remove('x', 'o');
-        cell.style.backgroundColor = '';
-    });
-    
-    updateStatus();
-}
-
-// New game
-function newGame() {
-    if (confirm('Do you want to start a new game? Scores will be reset.')) {
-        scores = { X: 0, O: 0, ties: 0 };
-        resetGame();
-        updateDisplay();
+function loadProgress() {
+    const data = JSON.parse(localStorage.getItem('xo_pro_data'));
+    if (data) {
+        state.coins = data.coins || 0;
+        state.inventory = data.inventory || ['default'];
+        state.currentTheme = data.currentTheme || 'default';
+        state.scores = data.scores || { X: 0, O: 0, ties: 0 };
+        applyTheme(state.currentTheme);
     }
 }
-
-// Set game mode
-function setGameMode(mode) {
-    gameMode = mode;
-    
-    document.getElementById('two-players').classList.toggle('active', mode === 'two-players');
-    document.getElementById('vs-computer').classList.toggle('active', mode === 'vs-computer');
-    
-    resetGame();
-}
-
-// Update display
-function updateDisplay() {
-    updateStatus();
-    updateScores();
-    updateCoins();
-    updateShopItems();
-}
-
-// Update status
-function updateStatus() {
-    if (gameMode === 'vs-computer') {
-        statusDisplay.textContent = currentPlayer === 'X' 
-            ? 'Your turn (X)' 
-            : 'Computer turn (O)';
-    } else {
-        statusDisplay.textContent = `Player ${currentPlayer} turn`;
-    }
-}
-
-// Update scores
-function updateScores() {
-    document.querySelector('#score-x .score-value').textContent = scores.X;
-    document.querySelector('#score-o .score-value').textContent = scores.O;
-    document.querySelector('#score-ties .score-value').textContent = scores.ties;
-}
-
-// Update coins
-function updateCoins() {
-    coinsDisplay.textContent = coins;
-    shopCoinsDisplay.textContent = coins;
-}
-
-// Toggle shop
-function toggleShop() {
-    const shop = document.getElementById('shop');
-    shop.classList.toggle('shop-hidden');
-    if (!shop.classList.contains('shop-hidden')) {
-        updateShopItems();
-    }
-}
-
-// Get background price
-function getBackgroundPrice(bgName) {
-    const prices = {
-        'default': 0,
-        'space': 200,
-        'nature': 300,
-        'galaxy': 400,
-        'neon': 500,
-        'premium': 1000
-    };
-    return prices[bgName] || 0;
-}
-
-// Purchase background
-function purchaseBackground(bgName, price) {
-    if (coins < price) {
-        alert(`Insufficient coins!\nPrice: ${price} coins\nYour balance: ${coins} coins`);
-        return;
-    }
-    
-    coins -= price;
-    purchasedBackgrounds.push(bgName);
-    
-    saveGameData();
-    updateDisplay();
-    applyBackground(bgName);
-    
-    alert(`Background purchased successfully!\nDeducted ${price} coins\nNew balance: ${coins} coins`);
-}
-
-// Apply background
-function applyBackground(bgName) {
-    if (!purchasedBackgrounds.includes(bgName)) {
-        alert('You must purchase this background first!');
-        return;
-    }
-    
-    document.body.classList.remove('bg-default', 'bg-space', 'bg-nature', 'bg-galaxy', 'bg-neon', 'bg-premium');
-    
-    document.body.classList.add(`bg-${bgName}`);
-    currentBackground = bgName;
-    
-    saveGameData();
-    updateShopItems();
-}
-
-// Update shop items
-function updateShopItems() {
-    document.querySelectorAll('.bg-item').forEach(item => {
-        const bgName = item.dataset.bg;
-        const status = item.querySelector('.bg-status');
-        
-        item.classList.remove('purchased');
-        status.classList.remove('applied', 'locked', 'purchased');
-        
-        if (purchasedBackgrounds.includes(bgName)) {
-            item.classList.add('purchased');
-            if (currentBackground === bgName) {
-                status.textContent = 'Applied ✓';
-                status.classList.add('applied');
-            } else {
-                status.textContent = 'Purchased ✓';
-                status.classList.add('purchased');
-            }
-        } else {
-            status.innerHTML = '<i class="fas fa-lock"></i> Locked';
-            status.classList.add('locked');
-        }
-    });
-}
-
-// Save game data
-function saveGameData() {
-    localStorage.setItem('xo_coins', coins);
-    localStorage.setItem('xo_backgrounds', JSON.stringify(purchasedBackgrounds));
-    localStorage.setItem('xo_current_bg', currentBackground);
-}
-
-// Start game on page load
-document.addEventListener('DOMContentLoaded', initGame);
-
-// Close shop when clicking outside
-document.addEventListener('click', (e) => {
-    const shop = document.getElementById('shop');
-    const shopBtn = document.getElementById('shop-btn');
-    
-    if (!shop.classList.contains('shop-hidden') && 
-        !shop.contains(e.target) && 
-        e.target !== shopBtn && 
-        !shopBtn.contains(e.target)) {
-        shop.classList.add('shop-hidden');
-    }
-});
-
-// Keyboard shortcuts
-document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 'd') {
-        coins += 500;
-        updateCoins();
-        saveGameData();
-        alert('Added 500 coins!\nYour balance: ' + coins);
-    }
-    
-    if (e.key === 'Escape') {
-        document.getElementById('win-modal').style.display = 'none';
-        document.getElementById('shop').classList.add('shop-hidden');
-    }
-});

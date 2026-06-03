@@ -3,36 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>X and O with Shop</title>
+    <title>Tic Tac Toe - Pro Edition</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
     <div id="game-container">
         <div class="game-header">
-            <h1><i class="fas fa-gamepad"></i> X and O </h1>
+            <h1><i class="fas fa-ghost"></i> X & O </h1>
             <div id="coins-display">
                 <i class="fas fa-coins"></i>
-                <span id="coins">0</span> Coins
+                <span id="coins">0</span>
             </div>
         </div>
 
-        <div id="score-b"oard>
+        <div id="score-board">
             <div class="score" id="score-x">
-                <span class="player-symbol">X</span>
+                <span class="player-label">Player X</span>
                 <span class="score-value">0</span>
             </div>
             <div class="score" id="score-ties">
-                <span>Draws</span>
+                <span class="player-label">Draws</span>
                 <span class="score-value">0</span>
             </div>
             <div class="score" id="score-o">
-                <span class="player-symbol">O</span>
+                <span class="player-label">Player O</span>
                 <span class="score-value">0</span>
             </div>
         </div>
         
-        <div id="status">Player X starts</div>
+        <div id="status">Welcome! Choose a mode to start</div>
 
         <div id="board">
             <div class="cell" data-index="0"></div>
@@ -46,129 +46,101 @@
             <div class="cell" data-index="8"></div>
         </div>
 
-        <div class="buttons">
-            <button id="reset-btn">
-                <i class="fas fa-redo"></i> Reset Game
+        <div class="main-controls">
+            <button id="reset-btn" title="Clear Board">
+                <i class="fas fa-redo"></i> Reset
             </button>
-            <button id="new-game-btn">
-                <i class="fas fa-plus-circle"></i> New Game
+            <button id="shop-btn" class="special-btn">
+                <i class="fas fa-store"></i> Shop
             </button>
-            <button id="shop-btn">
-                <i class="fas fa-shopping-cart"></i> Shop
+            <button id="new-game-btn" title="Reset All Scores">
+                <i class="fas fa-trash-alt"></i> New Game
             </button>
         </div>
         
-        <div id="game-mode">
-            <h3>Choose Game Mode:</h3>
-            <div class="mode-buttons">
-                <button class="mode-btn active" id="two-players">
-                    <i class="fas fa-users"></i> Two Players
-                </button>
-                <button class="mode-btn" id="vs-computer">
-                    <i class="fas fa-robot"></i> vs Computer
-                </button>
+        <div id="game-settings">
+            <div class="mode-section">
+                <h3><i class="fas fa-gamepad"></i> Game Mode</h3>
+                <div class="mode-buttons">
+                    <button class="mode-btn active" id="two-players">
+                        <i class="fas fa-users"></i> Friends
+                    </button>
+                    <button class="mode-btn" id="vs-computer">
+                        <i class="fas fa-robot"></i> Computer
+                    </button>
+                </div>
+            </div>
+
+            <div id="difficulty-section" class="hidden">
+                <h3><i class="fas fa-brain"></i> AI Difficulty</h3>
+                <div class="difficulty-buttons">
+                    <button class="diff-btn active" data-diff="easy">Easy</button>
+                    <button class="diff-btn" data-diff="normal">Normal</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
             </div>
         </div>
     </div>
 
     <div id="shop" class="shop-hidden">
-        <div class="shop-header">
-            <h2><i class="fas fa-store"></i> Background Shop</h2>
-            <button class="close-shop" id="close-shop">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        
-        <div class="shop-info">
-            <div class="shop-balance">
-                <i class="fas fa-coins"></i>
-                Balance: <span id="shop-coins">0</span> coins
+        <div class="shop-content">
+            <div class="shop-header">
+                <h2><i class="fas fa-palette"></i> Themes Shop</h2>
+                <button class="close-shop" id="close-shop">&times;</button>
             </div>
-            <div class="shop-earn">
-                <i class="fas fa-trophy"></i>
-                Earn 100 coins per win!
+            
+            <div class="shop-balance-card">
+                <span>Your Balance: <i class="fas fa-coins"></i> <span id="shop-coins">0</span></span>
             </div>
-        </div>
 
-        <div class="backgrounds-grid">
-            <div class="bg-item purchased" data-bg="default">
-                <div class="bg-preview bg-default"></div>
-                <div class="bg-info">
-                    <h3>Default</h3>
-                    <div class="bg-price">Free</div>
-                    <div class="bg-status applied">Applied ✓</div>
+            <div class="backgrounds-grid">
+                <div class="bg-item purchased" data-bg="default">
+                    <div class="bg-preview bg-default"></div>
+                    <div class="bg-info">
+                        <h3>Deep Ocean</h3>
+                        <span class="price">Free</span>
+                        <button class="buy-select-btn">Select</button>
+                    </div>
+                </div>
+                <div class="bg-item" data-bg="forest">
+                    <div class="bg-preview bg-forest"></div>
+                    <div class="bg-info">
+                        <h3>Quiet Forest</h3>
+                        <span class="price"><i class="fas fa-coins"></i> 200</span>
+                        <button class="buy-select-btn">Buy</button>
+                    </div>
+                </div>
+                <div class="bg-item" data-bg="sunset">
+                    <div class="bg-preview bg-sunset"></div>
+                    <div class="bg-info">
+                        <h3>Soft Sunset</h3>
+                        <span class="price"><i class="fas fa-coins"></i> 400</span>
+                        <button class="buy-select-btn">Buy</button>
+                    </div>
+                </div>
+                <div class="bg-item" data-bg="midnight">
+                    <div class="bg-preview bg-midnight"></div>
+                    <div class="bg-info">
+                        <h3>Midnight</h3>
+                        <span class="price"><i class="fas fa-coins"></i> 600</span>
+                        <button class="buy-select-btn">Buy</button>
+                    </div>
                 </div>
             </div>
-
-            <div class="bg-item" data-bg="space">
-                <div class="bg-preview bg-space"></div>
-                <div class="bg-info">
-                    <h3>Outer Space</h3>
-                    <div class="bg-price"><i class="fas fa-coins"></i> 200</div>
-                    <div class="bg-status locked"><i class="fas fa-lock"></i> Locked</div>
-                </div>
-            </div>
-
-            <div class="bg-item" data-bg="nature">
-                <div class="bg-preview bg-nature"></div>
-                <div class="bg-info">
-                    <h3>Beautiful Nature</h3>
-                    <div class="bg-price"><i class="fas fa-coins"></i> 300</div>
-                    <div class="bg-status locked"><i class="fas fa-lock"></i> Locked</div>
-                </div>
-            </div>
-
-            <div class="bg-item" data-bg="galaxy">
-                <div class="bg-preview bg-galaxy"></div>
-                <div class="bg-info">
-                    <h3>Milky Way Galaxy</h3>
-                    <div class="bg-price"><i class="fas fa-coins"></i> 400</div>
-                    <div class="bg-status locked"><i class="fas fa-lock"></i> Locked</div>
-                </div>
-            </div>
-
-            <div class="bg-item" data-bg="neon">
-                <div class="bg-preview bg-neon"></div>
-                <div class="bg-info">
-                    <h3>Neon Lights</h3>
-                    <div class="bg-price"><i class="fas fa-coins"></i> 500</div>
-                    <div class="bg-status locked"><i class="fas fa-lock"></i> Locked</div>
-                </div>
-            </div>
-
-            <div class="bg-item" data-bg="premium">
-                <div class="bg-preview bg-premium"></div>
-                <div class="bg-info">
-                    <h3>Premium</h3>
-                    <div class="bg-price"><i class="fas fa-crown"></i> 1000</div>
-                    <div class="bg-status locked"><i class="fas fa-lock"></i> Locked</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="shop-instructions">
-            <p><i class="fas fa-info-circle"></i> Click on a background to purchase or activate it</p>
         </div>
     </div>
 
     <div id="win-modal" class="modal">
         <div class="modal-content">
-            <h2 id="winner-text"></h2>
             <div id="winner-icon"></div>
-            <div class="coins-earned">
+            <h2 id="winner-text"></h2>
+            <div class="reward-section">
                 <i class="fas fa-coins"></i>
-                <span id="coins-earned">+100</span> coins!
+                <span id="coins-earned">+0</span>
             </div>
-            <div class="modal-buttons">
-                <button id="play-again-btn">
-                    <i class="fas fa-play"></i> Play Again
-                </button>
-                <button id="close-modal-btn">
-                    <i class="fas fa-times"></i> Close
-                </button>
-            </div>
+            <button id="play-again-btn">Next Round</button>
         </div>
-+-    </div>
+    </div>
 
     <script src="script.js"></script>
 </body>
